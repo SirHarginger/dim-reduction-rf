@@ -1,0 +1,1 @@
+data/raw/MEFAR_MID22.csv filter=lfs diff=lfs merge=lfs -text

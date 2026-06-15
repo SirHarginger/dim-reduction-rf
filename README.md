@@ -103,18 +103,22 @@ experiment:
 
 ## VM Workflow
 
-The repository is intended to keep code, configuration, docs, and tests in GitHub. The raw dataset and generated result files are intentionally ignored because they are large.
+The repository is intended to keep code, configuration, docs, tests, and the raw dataset in GitHub. The raw CSV is tracked with Git LFS because it is larger than GitHub's regular file-size limit. Generated result files remain ignored because they are large and reproducible.
 
 On the VM:
 
 ```bash
+sudo apt-get update
+sudo apt-get install -y git-lfs
+git lfs install
 git clone <repository-url>
 cd dim-reduction-rf
-mkdir -p data/raw
-# copy MEFAR_MID22.csv into data/raw/MEFAR_MID22.csv
+git lfs pull
 pip install -r requirements.txt
 python src/run_experiments.py --method all
 ```
+
+If Git LFS is not used, manually copy `MEFAR_MID22.csv` into `data/raw/MEFAR_MID22.csv` before running the experiment.
 
 Download these generated directories after the VM run:
 
