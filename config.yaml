@@ -1,0 +1,77 @@
+data:
+  raw_path: data/raw/MEFAR_MID22.csv
+  target_column: class
+  drop_columns: []
+
+experiment:
+  random_state: 42
+  n_splits: 5
+  max_samples: null
+
+preprocessing:
+  handle_missing: true
+  encode_categorical: true
+  scale_features: true
+
+dimensionality_reduction:
+  methods:
+    - PCA
+    - ICA
+    - LDA
+    - NPCA
+    - KPCA
+    - NCA
+
+  component_retention:
+    pca_variance_threshold: 0.95
+    npca_variance_threshold: 0.95
+    kpca_kernel_eigenvalue_threshold: 0.95
+    validation_metric: mcc
+    validation_inner_splits: 3
+    validation_candidate_components: auto
+
+  npca:
+    polynomial_degree: 2
+    include_bias: false
+
+  kpca:
+    mode: exact
+    kernel: rbf
+    gamma: null
+    # Used only when mode: approximate for local smoke/debug runs.
+    nystroem_components: 128
+    batch_size: 8192
+    max_output_components: null
+
+  ica:
+    random_state: 42
+    max_iter: 1000
+    tol: 0.0001
+
+  nca:
+    random_state: 42
+    max_iter: 100
+    tol: 0.0001
+
+model:
+  name: RandomForest
+  n_estimators: 100
+  random_state: 42
+
+metrics:
+  average: binary
+  pos_label: 1
+
+resource_checks:
+  expensive_methods:
+    - KPCA
+    - NCA
+  max_train_rows: null
+
+outputs:
+  metrics_dir: results/metrics
+  figures_dir: results/figures
+  logs_dir: results/logs
+  reduced_dir: results/reduced
+  save_full_reduced_after_cv: false
+  save_fold_reduced_data: false
