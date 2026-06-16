@@ -8,7 +8,11 @@ from pathlib import Path
 _MPLCONFIGDIR = Path(os.environ.get("MPLCONFIGDIR", "/tmp/matplotlib-cache"))
 _MPLCONFIGDIR.mkdir(parents=True, exist_ok=True)
 os.environ["MPLCONFIGDIR"] = str(_MPLCONFIGDIR)
+os.environ.setdefault("MPLBACKEND", "Agg")
 
+import matplotlib
+
+matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd

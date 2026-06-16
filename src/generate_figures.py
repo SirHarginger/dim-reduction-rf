@@ -9,7 +9,11 @@ from textwrap import fill
 _MPLCONFIGDIR = Path(os.environ.get("MPLCONFIGDIR", "/tmp/matplotlib-cache"))
 _MPLCONFIGDIR.mkdir(parents=True, exist_ok=True)
 os.environ["MPLCONFIGDIR"] = str(_MPLCONFIGDIR)
+os.environ.setdefault("MPLBACKEND", "Agg")
 
+import matplotlib
+
+matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Polygon
 
@@ -235,7 +239,7 @@ def build_methodology_flowchart() -> list[Path]:
     ]
     method_text = "Dimensionality-reduction candidates\n" + "\n".join(
         f"{idx}. {method}" for idx, method in enumerate(methods, start=1)
-    )
+    ) + "\nKPCA and NCA: controlled subsets"
     _add_box(
         ax,
         (0.055, 0.335),
@@ -299,7 +303,8 @@ def build_methodology_flowchart() -> list[Path]:
         _wrapped(
             [
                 "Comparison of DR-RF pipelines",
-                "PCA-RF, ICA-RF, LDA-RF, NPCA-RF, KPCA-RF, NCA-RF",
+                "Full: PCA-RF, ICA-RF, LDA-RF, NPCA-RF",
+                "Controlled subsets: KPCA-RF, NCA-RF",
                 "Identify the best-performing dimensionality-reduction method",
             ],
             48,
@@ -314,7 +319,7 @@ def build_methodology_flowchart() -> list[Path]:
         0.058,
         _wrapped(
             [
-                "Leakage control: train-test splitting precedes preprocessing, dimensionality reduction, and model fitting in every cross-validation fold."
+                "Leakage control: train-test splitting precedes preprocessing, dimensionality reduction, and model fitting in every cross-validation fold. KPCA and NCA use saved stratified subset indices."
             ],
             118,
         ),
