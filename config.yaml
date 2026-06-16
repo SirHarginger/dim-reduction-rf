@@ -19,8 +19,6 @@ dimensionality_reduction:
     - ICA
     - LDA
     - NPCA
-    - KPCA
-    - NCA
 
   component_retention:
     pca_variance_threshold: 0.95
@@ -36,6 +34,7 @@ dimensionality_reduction:
 
   kpca:
     mode: exact
+    allow_full_dataset_exact: false
     kernel: rbf
     gamma: null
     # Used only when mode: approximate for local smoke/debug runs.
@@ -66,12 +65,27 @@ resource_checks:
   expensive_methods:
     - KPCA
     - NCA
-  max_train_rows: null
+  max_train_rows: 10000
 
 outputs:
   metrics_dir: results/metrics
   figures_dir: results/figures
   logs_dir: results/logs
+  samples_dir: results/samples
   reduced_dir: results/reduced
   save_full_reduced_after_cv: false
   save_fold_reduced_data: false
+
+kpca_subset:
+  sample_size: 10000
+  sample_seeds:
+    - 42
+    - 123
+    - 2025
+
+nca_subset:
+  sample_size: 10000
+  sample_seeds:
+    - 42
+    - 123
+    - 2025
