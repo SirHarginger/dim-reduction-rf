@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,6 +67,122 @@ def maybe_stratified_sample(
         random_state=random_state,
     )
     return X_sample.copy(), y_sample.copy(), True
+
+
+def stratified_sample_positions(
+    y: pd.Series,
+    *,
+    sample_size: int,
+    random_state: int,
+) -> np.ndarray:
+    """Return reproducible iloc positions for one stratified sample."""
+    if sample_size < 2:
+        raise ValueError("sample_size must be at least 2.")
+    if sample_size > len(y):
+        raise ValueError(f"sample_size={sample_size:,} exceeds dataset size {len(y):,}.")
+
+    class_counts = y.value_counts()
+    if sample_size < len(class_counts):
+        raise ValueError("sample_size must be at least the number of classes.")
+
+    positions = np.arange(len(y))
+    sampled_positions, _ = train_test_split(
+        positions,
+        train_size=sample_size,
+        stratify=y,
+        random_state=random_state,
+    )
+    return np.asarray(sampled_positions, dtype=int)
+
+
+def _save_sample_indices(
+    sample_positions: np.ndarray,
+    y: pd.Series,
+    *,
+    seed: int,
+    sample_size: int,
+    output_dir: str | Path,
+    experiment_name: str,
+) -> Path:
+    """Save sampled row positions and original index labels for reproducibility."""
+    output_path = Path(output_dir) / f"{experiment_name}_seed_{seed}_indices.csv"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    sampled_y = y.iloc[sample_positions]
+    indices = pd.DataFrame(
+        {
+            "sample_order": np.arange(1, len(sample_positions) + 1),
+            "sample_seed": seed,
+            "sample_size": sample_size,
+            "row_position": sample_positions,
+            "original_index": sampled_y.index.to_numpy(),
+            "class": sampled_y.to_numpy(),
+        }
+    )
+    indices.to_csv(output_path, index=False)
+    return output_path
+
+
+def _controlled_subset_config(
+    config: dict,
+    *,
+    sample_size: int,
+    seed: int,
+    experiment_name: str,
+    dataset_label: str,
+    methods: list[str],
+) -> dict:
+    """Build one seed-scoped config for a controlled stratified-subset run."""
+    subset_config = deepcopy(config)
+    output_config = subset_config["outputs"]
+    metrics_root = Path(config["outputs"]["metrics_dir"]) / experiment_name
+    figures_root = Path(config["outputs"]["figures_dir"]) / experiment_name
+    reduced_root = Path(config["outputs"].get("reduced_dir", "results/reduced")) / experiment_name
+
+    subset_config["experiment"]["max_samples"] = None
+    subset_config["experiment"]["n_splits"] = 5
+    subset_config["experiment"]["random_state"] = 42
+    subset_config["experiment"]["dataset_label"] = f"stratified {dataset_label} subset seed {seed}"
+    subset_config["dimensionality_reduction"]["methods"] = methods
+    subset_config["resource_checks"]["expensive_methods"] = [
+        method for method in methods if method in {"KPCA", "NCA"}
+    ]
+    subset_config["resource_checks"]["max_train_rows"] = sample_size
+
+    output_config["metrics_dir"] = str(metrics_root / f"seed_{seed}")
+    output_config["figures_dir"] = str(figures_root / f"seed_{seed}")
+    output_config["reduced_dir"] = str(reduced_root / f"seed_{seed}")
+    output_config["save_full_reduced_after_cv"] = False
+    output_config["save_fold_reduced_data"] = False
+    return subset_config
+
+
+def _kpca_subset_config(config: dict, *, sample_size: int, seed: int) -> dict:
+    """Build one seed-scoped config for the controlled PCA/KPCA subset run."""
+    subset_config = _controlled_subset_config(
+        config,
+        sample_size=sample_size,
+        seed=seed,
+        experiment_name="kpca_subset",
+        dataset_label="KPCA",
+        methods=["PCA", "KPCA"],
+    )
+    subset_config["dimensionality_reduction"]["kpca"]["mode"] = "exact"
+    subset_config["dimensionality_reduction"]["kpca"]["allow_full_dataset_exact"] = True
+    return subset_config
+
+
+def _nca_subset_config(config: dict, *, sample_size: int, seed: int) -> dict:
+    """Build one seed-scoped config for the controlled PCA/NCA subset run."""
+    subset_config = _controlled_subset_config(
+        config,
+        sample_size=sample_size,
+        seed=seed,
+        experiment_name="nca_subset",
+        dataset_label="NCA",
+        methods=["PCA", "NCA"],
+    )
+    return subset_config
 
 
 def resolve_requested_methods(requested_method: str, configured_methods: list[str]) -> list[str]:
@@ -329,7 +446,8 @@ def run_selected_experiments(
     if sampled:
         print(f"Using stratified sample: {len(y_used):,} of {len(y):,} rows.")
     else:
-        print(f"Using full dataset: {len(y_used):,} rows.")
+        dataset_label = experiment_config.get("dataset_label", "full dataset")
+        print(f"Using {dataset_label}: {len(y_used):,} rows.")
 
     labels = sorted(y_used.unique().tolist())
     all_per_fold_results = []
@@ -405,11 +523,165 @@ def run_selected_experiments(
     return combined_per_fold, combined_summary, failures
 
 
+def _run_controlled_subset_experiment(
+    X: pd.DataFrame,
+    y: pd.Series,
+    config: dict,
+    *,
+    experiment_name: str,
+    config_key: str,
+    display_name: str,
+    methods: list[str],
+    build_seed_config,
+    sample_size: int | None = None,
+    sample_seeds: list[int] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+    """Run one controlled subset experiment on reproducible stratified samples."""
+    subset_config = config.get(config_key, {})
+    sample_size = int(sample_size if sample_size is not None else subset_config.get("sample_size", 10000))
+    sample_seeds = sample_seeds if sample_seeds is not None else subset_config.get("sample_seeds", [42, 123, 2025])
+    sample_seeds = [int(seed) for seed in sample_seeds]
+
+    metrics_root = Path(config["outputs"]["metrics_dir"]) / experiment_name
+    sample_root = Path(config["outputs"].get("samples_dir", "results/samples")) / f"{experiment_name}_indices"
+    metrics_root.mkdir(parents=True, exist_ok=True)
+    sample_root.mkdir(parents=True, exist_ok=True)
+
+    all_per_fold_results = []
+    all_summary_results = []
+    failures: dict[str, str] = {}
+
+    print(f"Running controlled {display_name} subset experiment.")
+    print(f"Sample size: {sample_size:,}")
+    print(f"Sample seeds: {sample_seeds}")
+    print(f"Methods per sample: {', '.join(methods)}")
+
+    for seed in sample_seeds:
+        print(f"\nPreparing stratified sample for seed {seed}")
+        sample_positions = stratified_sample_positions(y, sample_size=sample_size, random_state=seed)
+        sample_path = _save_sample_indices(
+            sample_positions,
+            y,
+            seed=seed,
+            sample_size=sample_size,
+            output_dir=sample_root,
+            experiment_name=experiment_name,
+        )
+        print(f"Saved sampled indices to: {sample_path}")
+
+        X_sample = X.iloc[sample_positions].copy()
+        y_sample = y.iloc[sample_positions].copy()
+        seed_config = build_seed_config(config, sample_size=sample_size, seed=seed)
+
+        per_fold, summary, seed_failures = run_selected_experiments(
+            X_sample,
+            y_sample,
+            seed_config,
+            requested_method="all",
+        )
+
+        if not per_fold.empty:
+            per_fold.insert(0, "sample_size", sample_size)
+            per_fold.insert(0, "sample_seed", seed)
+            all_per_fold_results.append(per_fold)
+        if not summary.empty:
+            summary.insert(0, "sample_size", sample_size)
+            summary.insert(0, "sample_seed", seed)
+            all_summary_results.append(summary)
+
+        for method, message in seed_failures.items():
+            failures[f"seed_{seed}:{method}"] = message
+
+    combined_per_fold = (
+        pd.concat(all_per_fold_results, ignore_index=True)
+        if all_per_fold_results
+        else pd.DataFrame()
+    )
+    combined_summary = (
+        pd.concat(all_summary_results, ignore_index=True)
+        if all_summary_results
+        else pd.DataFrame()
+    )
+
+    per_fold_path = metrics_root / f"{experiment_name}_per_fold_results.csv"
+    summary_path = metrics_root / f"{experiment_name}_summary_results.csv"
+    combined_per_fold.to_csv(per_fold_path, index=False)
+    combined_summary.to_csv(summary_path, index=False)
+
+    if not combined_summary.empty:
+        metric_columns = [column for column in combined_summary.columns if column.endswith("_mean")]
+        across_seed = (
+            combined_summary.groupby("method", sort=False)[metric_columns]
+            .agg(["mean", "std"])
+            .reset_index()
+        )
+        across_seed.columns = [
+            "_".join([part for part in column if part])
+            if isinstance(column, tuple)
+            else column
+            for column in across_seed.columns
+        ]
+        across_seed_path = metrics_root / f"{experiment_name}_across_seed_summary.csv"
+        across_seed.to_csv(across_seed_path, index=False)
+
+    print(f"\nSaved combined {display_name} subset metrics to: {metrics_root}")
+    return combined_per_fold, combined_summary, failures
+
+
+def run_kpca_subset_experiment(
+    X: pd.DataFrame,
+    y: pd.Series,
+    config: dict,
+    *,
+    sample_size: int | None = None,
+    sample_seeds: list[int] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+    """Run PCA and exact KPCA on reproducible stratified subsets."""
+    return _run_controlled_subset_experiment(
+        X,
+        y,
+        config,
+        experiment_name="kpca_subset",
+        config_key="kpca_subset",
+        display_name="KPCA",
+        methods=["PCA", "KPCA"],
+        build_seed_config=_kpca_subset_config,
+        sample_size=sample_size,
+        sample_seeds=sample_seeds,
+    )
+
+
+def run_nca_subset_experiment(
+    X: pd.DataFrame,
+    y: pd.Series,
+    config: dict,
+    *,
+    sample_size: int | None = None,
+    sample_seeds: list[int] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
+    """Run PCA and NCA on reproducible stratified subsets."""
+    return _run_controlled_subset_experiment(
+        X,
+        y,
+        config,
+        experiment_name="nca_subset",
+        config_key="nca_subset",
+        display_name="NCA",
+        methods=["PCA", "NCA"],
+        build_seed_config=_nca_subset_config,
+        sample_size=sample_size,
+        sample_seeds=sample_seeds,
+    )
+
+
 __all__ = [
     "ResourceLimitError",
     "load_config",
     "maybe_stratified_sample",
     "resolve_requested_methods",
     "run_experiments",
+    "run_kpca_subset_experiment",
+    "run_nca_subset_experiment",
     "run_selected_experiments",
+    "stratified_sample_positions",
 ]
