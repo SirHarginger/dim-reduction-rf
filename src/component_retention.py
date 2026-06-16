@@ -464,6 +464,14 @@ def fit_reducer(method: str, X_train, y_train, config: dict, *, fold: int | str)
         if kpca_mode != "exact":
             raise ValueError("dimensionality_reduction.kpca.mode must be either 'exact' or 'approximate'.")
 
+        if not bool(kpca_config.get("allow_full_dataset_exact", False)):
+            raise ResourceLimitError(
+                "Full-dataset exact KPCA is disabled by default because it requires a dense "
+                "training-fold kernel matrix with quadratic memory growth. Use the controlled "
+                "subset experiment instead: python src/run_experiments.py --experiment kpca_subset "
+                "--sample-size 10000 --sample-seeds 42 123 2025."
+            )
+
         check_resource_requirements(
             method,
             X_train.shape[0],
