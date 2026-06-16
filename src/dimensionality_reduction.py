@@ -79,9 +79,8 @@ def check_resource_requirements(
         f"{normalized} is configured for {n_train_rows:,} training rows in a fold. "
         f"Exact {normalized} can require O(n^2) memory/time and is blocked by the local "
         f"resource safeguard of {max_train_rows:,} rows. The dataset has not been sampled "
-        "or approximated. To run the full method, use suitable high-memory/HPC resources "
-        "and set resource_checks.max_train_rows to null, or explicitly approve a smaller "
-        "max_samples value for smoke testing."
+        "or approximated. Use the controlled subset experiment for exact KPCA or NCA: "
+        "`--experiment kpca_subset` or `--experiment nca_subset`."
     )
 
 
