@@ -25,9 +25,9 @@ PCA and NPCA have variance-based component ordering. LDA is constrained by the n
 | PCA | Retain enough PCs to explain 95% cumulative variance | PCA components are ordered by explained variance, and sklearn supports fractional `n_components` for explained-variance selection. |
 | LDA | Use maximum allowed discriminant dimensions: `classes - 1`; for binary data, this is 1 | LDA projects data into a class-separation subspace and is constrained by the number of classes. The reference paper also reduced LDA to 1. |
 | NPCA | Polynomial feature expansion followed by PCA retaining 95% variance | This follows the PCA variance-retention principle after nonlinear transformation and must be documented as this project's operational NPCA definition. |
-| KPCA | Retain enough kernel principal components to explain 95% of positive kernel eigenvalue mass | KPCA is nonlinear PCA through a kernel eigensystem, and the exact eigenvalues provide the component-ordering rule. |
+| KPCA | Retain enough kernel principal components to explain 95% of positive kernel eigenvalue mass on controlled stratified subsets | KPCA is nonlinear PCA through a kernel eigensystem, and the exact eigenvalues provide the component-ordering rule. The full dataset is too large for exact KPCA's dense kernel matrix. |
 | ICA | Use validation-based component selection | ICA estimates independent components and does not provide a PCA-like cumulative explained-variance ordering. |
-| NCA | Use validation-based component selection | NCA learns a supervised transformation for metric learning; `n_components` controls output dimensionality, but there is no native 95% variance rule. |
+| NCA | Use validation-based component selection on controlled stratified subsets | NCA learns a supervised transformation for metric learning; `n_components` controls output dimensionality, but there is no native 95% variance rule. The full dataset is too large for sklearn NCA's pairwise training-sample computations. |
 
 ## Final Rule by Method
 
@@ -64,13 +64,17 @@ This is not an autoencoder and does not introduce deep learning. Polynomial expa
 
 ### KPCA
 
-KPCA uses exact scikit-learn `KernelPCA` in the VM-ready configuration. Components are retained by positive kernel eigenvalue mass:
+KPCA uses exact scikit-learn `KernelPCA` only in the controlled subset experiment. Components are retained by positive kernel eigenvalue mass:
 
 ```text
 selected_components = minimum k such that cumulative positive kernel eigenvalue mass >= 0.95
 ```
 
-The exact KPCA model is fitted only on each outer training fold, then applied to the held-out fold. This is computationally expensive because exact KPCA constructs an `n_train x n_train` kernel matrix. The code includes an optional Nyström approximation mode for local/debug runs, but the primary full-run configuration is exact.
+The exact KPCA model is fitted only on each subset outer training fold, then applied to the held-out fold. Full-dataset exact KPCA is disabled by default because it constructs a dense `n_train x n_train` kernel matrix with quadratic memory growth.
+
+### KPCA Subset Control
+
+Exact KPCA is evaluated on stratified 10,000-row samples with seeds 42, 123, and 2025. The sampled row positions and original indices are saved for reproducibility. PCA is rerun on each exact same sample so the PCA-vs-KPCA comparison is controlled by the same data, folds, preprocessing, Random Forest settings, and metrics. Full-dataset PCA remains the main baseline result; subset PCA is the fair control for subset KPCA.
 
 ### ICA
 
@@ -84,7 +88,11 @@ For each candidate, FastICA is fitted on inner training data, Random Forest is t
 
 ### NCA
 
-NCA uses the same inner-validation principle as ICA. NCA is supervised, so it is fitted with labels from the training split only. The VM-ready configuration disables the local row-count safeguard so the exact scikit-learn `NeighborhoodComponentsAnalysis` method can be attempted on the full dataset.
+NCA uses the same inner-validation principle as ICA. NCA is supervised, so it is fitted with labels from the training split only. Full-dataset NCA is disabled by default because sklearn NCA constructs pairwise training-sample relationships during optimization, which gives quadratic memory growth.
+
+### NCA Subset Control
+
+NCA is evaluated on stratified 10,000-row samples with seeds 42, 123, and 2025. The sampled row positions and original indices are saved for reproducibility. PCA is rerun on each exact same sample so the PCA-vs-NCA comparison is controlled by the same data, folds, preprocessing, Random Forest settings, and metrics. Full-dataset PCA remains the main baseline result; subset PCA is the fair control for subset NCA.
 
 ## Leakage Prevention
 
@@ -111,7 +119,7 @@ results/reduced/<METHOD>/<METHOD>_full_reduced.csv
 results/reduced/<METHOD>/<METHOD>_full_reduced_metadata.json
 ```
 
-These files are disabled by default in the VM-ready configuration because they require an additional full-dataset fit after cross-validation. When enabled, they are reporting/export artifacts only and are not used to compute cross-validation metrics. The metadata states:
+These files are disabled by default because they require an additional full-dataset fit after cross-validation. When enabled, they are reporting/export artifacts only and are not used to compute cross-validation metrics. The metadata states:
 
 ```text
 This full reduced dataset is a reporting/export artifact only. It was not used to compute cross-validation metrics.

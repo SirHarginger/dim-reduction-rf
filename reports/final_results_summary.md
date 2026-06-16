@@ -12,7 +12,9 @@ Target column: `class`
 
 ## Methodology
 
-Full dataset -> leakage-safe k-fold split -> fold-wise preprocessing -> fold-wise dimensionality reduction -> Random Forest classifier -> evaluation -> comparison of dimensionality-reduction methods.
+Full dataset -> leakage-safe k-fold split -> fold-wise preprocessing -> fold-wise dimensionality reduction -> Random Forest classifier -> evaluation -> comparison of full-dataset baseline methods.
+
+Exact KPCA and NCA are evaluated separately as controlled stratified-subset experiments. For each 10,000-row sample, PCA is rerun on the same sampled rows for a fair subset-level comparison.
 
 ## Leakage Prevention
 
@@ -24,7 +26,15 @@ Preprocessing and dimensionality reduction are fitted only on each training fold
 - Independent Component Analysis (ICA)
 - Linear Discriminant Analysis (LDA)
 - Nonlinear Principal Component Analysis (NPCA), operationalized as polynomial feature expansion followed by PCA
-- Kernel Principal Component Analysis (KPCA)
+
+## Controlled KPCA Subset Methods
+
+- Principal Component Analysis (PCA), rerun on each KPCA subset
+- Exact Kernel Principal Component Analysis (KPCA)
+
+## Controlled NCA Subset Methods
+
+- Principal Component Analysis (PCA), rerun on each NCA subset
 - Neighborhood Components Analysis (NCA)
 
 ## Component Retention
