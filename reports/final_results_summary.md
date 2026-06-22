@@ -2,7 +2,7 @@
 
 ## Overview
 
-To be completed after the approved experiment is run.
+This project evaluates dimensionality-reduction methods followed by a Random Forest classifier on `MEFAR_MID22.csv`. The pipeline is leakage-safe at the row-wise cross-validation level: preprocessing, component selection, and dimensionality reduction are fitted only on each training fold before transforming the held-out fold.
 
 ## Dataset
 
@@ -10,55 +10,73 @@ Dataset: `data/raw/MEFAR_MID22.csv`
 
 Target column: `class`
 
-## Methodology
+## Experiment Setup
 
-Full dataset -> leakage-safe k-fold split -> fold-wise preprocessing -> fold-wise dimensionality reduction -> Random Forest classifier -> evaluation -> comparison of full-dataset baseline methods.
+The full-dataset experiment uses 5-fold `StratifiedKFold` with `shuffle=True` and `random_state=42`. The configured full-dataset methods are `PCA`, `ICA`, `LDA`, and `NPCA`.
 
-Exact KPCA and NCA are evaluated separately as controlled stratified-subset experiments. For each 10,000-row sample, PCA is rerun on the same sampled rows for a fair subset-level comparison.
+Exact `KPCA` and `NCA` are evaluated separately on reproducible 10,000-row stratified subsets with sample seeds `42`, `123`, and `2025`. For each subset seed, `PCA` is rerun on the same sampled rows as the control comparison.
 
-## Leakage Prevention
+## Full-Dataset Results
 
-Preprocessing and dimensionality reduction are fitted only on each training fold. The held-out fold is transformed using the fitted training-fold objects.
+| Method | Accuracy | Precision | Recall | F1 | MCC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PCA | 0.9969 | 0.9975 | 0.9963 | 0.9969 | 0.9937 |
+| ICA | 0.9987 | 0.9991 | 0.9983 | 0.9987 | 0.9974 |
+| LDA | 0.5751 | 0.5753 | 0.5738 | 0.5746 | 0.1502 |
+| NPCA | 0.9981 | 0.9985 | 0.9977 | 0.9981 | 0.9962 |
 
-## Dimensionality Reduction Methods Compared
+Values are means across the 5 outer folds. The complete per-fold values and standard deviations are in `results/metrics/`.
 
-- Principal Component Analysis (PCA)
-- Independent Component Analysis (ICA)
-- Linear Discriminant Analysis (LDA)
-- Nonlinear Principal Component Analysis (NPCA), operationalized as polynomial feature expansion followed by PCA
+## Controlled KPCA Subset Results
 
-## Controlled KPCA Subset Methods
+| Method | Accuracy | F1 | MCC |
+| --- | ---: | ---: | ---: |
+| PCA | 0.8192 | 0.8136 | 0.6397 |
+| KPCA | 0.7588 | 0.7484 | 0.5197 |
 
-- Principal Component Analysis (PCA), rerun on each KPCA subset
-- Exact Kernel Principal Component Analysis (KPCA)
+Values are across-seed means from `results/metrics/kpca_subset/kpca_subset_across_seed_summary.csv`.
 
-## Controlled NCA Subset Methods
+## Controlled NCA Subset Results
 
-- Principal Component Analysis (PCA), rerun on each NCA subset
-- Neighborhood Components Analysis (NCA)
+| Method | Accuracy | F1 | MCC |
+| --- | ---: | ---: | ---: |
+| PCA | 0.8192 | 0.8136 | 0.6397 |
+| NCA | 0.9286 | 0.9283 | 0.8574 |
 
-## Component Retention
+Values are across-seed means from `results/metrics/nca_subset/nca_subset_across_seed_summary.csv`.
 
-The project does not use a fixed two-component reduction. Each method uses its documented method-specific retention rule. See `docs/component_retention_rationale.md`.
+## Interpretation
 
-## Random Forest Classifier
+Among the full-dataset methods, `ICA` has the strongest reported mean performance, followed closely by `NPCA` and `PCA`. `LDA` performs substantially worse on this dataset under the current one-component binary-class constraint.
 
-The classifier is `RandomForestClassifier`.
+On controlled 10,000-row subsets, exact `KPCA` underperforms the same-sample `PCA` control, while `NCA` substantially improves over the same-sample `PCA` control.
 
-## Evaluation Metrics
+## Traceability
 
-- Confusion matrix
-- Accuracy
-- Precision
-- Recall
-- F1-score
-- Matthews correlation coefficient
-- ROC curve and AUC
+Component-retention decisions are recorded in:
 
-## Results Summary
+```text
+results/metrics/component_selection.csv
+results/metrics/kpca_subset/**/component_selection.csv
+results/metrics/nca_subset/**/component_selection.csv
+```
 
-Do not complete this section until the experiment has been run.
+Figures are stored in:
 
-## Conclusion
+```text
+results/figures/
+```
 
-Do not complete this section until final results are available.
+Sample index traces for subset reproducibility are stored in:
+
+```text
+results/samples/
+```
+
+Reduced-export metadata is stored in:
+
+```text
+results/reduced/
+```
+
+The full reduced CSV exports are ignored because they are large reporting artifacts and were not used to compute the cross-validation metrics.

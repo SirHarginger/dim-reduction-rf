@@ -1,0 +1,30 @@
+{
+  "method": "PCA",
+  "source_data_path": "data/raw/MEFAR_MID22.csv",
+  "target_column": "class",
+  "fit_scope": "full_dataset_reporting_export_only",
+  "used_for_cv_metrics": false,
+  "component_retention_rule": "pca_95_percent_cumulative_variance",
+  "selected_components": 16,
+  "class_labels": [
+    0,
+    1
+  ],
+  "created_at": "2026-06-14T17:02:26.024685+00:00",
+  "notes": "This full reduced dataset is a reporting/export artifact only. It was not used to compute cross-validation metrics.",
+  "selection_metadata": {
+    "method": "PCA",
+    "fold": "full_export",
+    "retention_strategy": "pca_95_percent_cumulative_variance",
+    "selected_components": 16,
+    "candidate_components": "",
+    "selection_metric": "",
+    "selection_score": "",
+    "status": "success",
+    "notes": "",
+    "variance_or_eigenvalue_threshold": 0.95,
+    "cumulative_value_reached": 0.9676609890571682,
+    "explained_variance_ratio": "[0.08842310022526183, 0.07703527979852424, 0.06740206068377538, 0.06151235744611118, 0.06092356324028315, 0.059814118296614746, 0.05914512359629738, 0.0586894201830343, 0.05796050312805572, 0.057678009704372486, 0.05715894511958441, 0.05689518564879326, 0.05651631714363912, 0.055517368791088616, 0.05054873495694637, 0.04244090109478607]",
+    "cumulative_explained_variance": "[0.08842310022526183, 0.16545838002378607, 0.23286044070756146, 0.2943727981536726, 0.35529636139395576, 0.4151104796905705, 0.4742556032868679, 0.5329450234699022, 0.5909055265979579, 0.6485835363023305, 0.7057424814219149, 0.7626376670707081, 0.8191539842143473, 0.8746713530054359, 0.9252200879623822, 0.9676609890571682]"
+  }
+}

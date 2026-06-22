@@ -1,0 +1,29 @@
+{
+  "method": "ICA",
+  "source_data_path": "data/raw/MEFAR_MID22.csv",
+  "target_column": "class",
+  "fit_scope": "full_dataset_reporting_export_only",
+  "used_for_cv_metrics": false,
+  "component_retention_rule": "ica_inner_validation_component_selection",
+  "selected_components": 17,
+  "class_labels": [
+    0,
+    1
+  ],
+  "created_at": "2026-06-14T23:01:43.427958+00:00",
+  "notes": "This full reduced dataset is a reporting/export artifact only. It was not used to compute cross-validation metrics.",
+  "selection_metadata": {
+    "method": "ICA",
+    "fold": "full_export",
+    "retention_strategy": "ica_inner_validation_component_selection",
+    "selected_components": 17,
+    "candidate_components": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]",
+    "selection_metric": "mcc",
+    "selection_score": 0.996798896189023,
+    "status": "success",
+    "notes": "Selected using inner validation within the outer training fold only.",
+    "inner_cv_splits": 3,
+    "inner_cv_metric": "mcc",
+    "best_inner_cv_score": 0.996798896189023
+  }
+}

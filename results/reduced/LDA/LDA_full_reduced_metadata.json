@@ -1,0 +1,28 @@
+{
+  "method": "LDA",
+  "source_data_path": "data/raw/MEFAR_MID22.csv",
+  "target_column": "class",
+  "fit_scope": "full_dataset_reporting_export_only",
+  "used_for_cv_metrics": false,
+  "component_retention_rule": "lda_maximum_discriminant_dimensions",
+  "selected_components": 1,
+  "class_labels": [
+    0,
+    1
+  ],
+  "created_at": "2026-06-15T02:51:01.078885+00:00",
+  "notes": "This full reduced dataset is a reporting/export artifact only. It was not used to compute cross-validation metrics.",
+  "selection_metadata": {
+    "method": "LDA",
+    "fold": "full_export",
+    "retention_strategy": "lda_maximum_discriminant_dimensions",
+    "selected_components": 1,
+    "candidate_components": "",
+    "selection_metric": "",
+    "selection_score": "",
+    "status": "success",
+    "notes": "Binary classification constrains LDA to one discriminant component.",
+    "number_of_classes": 2,
+    "lda_component_limit": 1
+  }
+}
